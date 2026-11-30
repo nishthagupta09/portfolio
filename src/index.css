@@ -1,0 +1,246 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Base Resets & Global Styles
+   ========================================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  min-height: 100%;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  font-family: 'Pixelify Sans', sans-serif;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #160242;
+  background-image:
+    radial-gradient(ellipse 100% 850px at 50% 0%, rgba(240, 215, 255, 0.30) 0%, rgba(216, 175, 245, 0.18) 40%, transparent 75%),
+    linear-gradient(
+      180deg,
+      #B286D2 0%,
+      #A273C6 6%,
+      #9160BA 14%,
+      #7E4DAE 24%,
+      #6A3B9E 36%,
+      #56298C 50%,
+      #431878 65%,
+      #310A64 80%,
+      #210350 92%,
+      #14013E 100%
+    );
+  background-repeat: no-repeat;
+  color: #F3EEFF;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family: 'Pixelify Sans', sans-serif !important;
+}
+
+/* Unified chunky retro pixel typography across all tags */
+p, li, dd, dt, blockquote, label, td, th, button, input, select, textarea, a, span {
+  font-family: 'Pixelify Sans', sans-serif;
+  letter-spacing: 0.015em;
+}
+
+/* Explicit overrides to enforce pixel font across all utility classes */
+.font-body,
+.font-sans,
+.font-label,
+.font-title,
+.font-headline,
+.font-display {
+  font-family: 'Pixelify Sans', sans-serif !important;
+}
+
+p, li, dd, dt, blockquote, label, td, th {
+  line-height: 1.6;
+  color: #DDD4F2;
+}
+
+/* Pixel headings visual weight and legibility */
+.font-headline,
+.font-display {
+  font-weight: 700;
+  text-rendering: optimizeLegibility;
+  text-shadow: 0 2px 8px rgba(10, 4, 25, 0.65);
+}
+
+/* Material Symbols Outlined */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-size: inherit;
+}
+
+/* KingPrun-style night sky — deep navy-purple base, zero grid lines */
+.pixel-grid-bg {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Room interactive hotspot hover glow */
+.room-hotspot {
+  transition: box-shadow 180ms ease-out, border-color 180ms ease-out, background-color 180ms ease-out;
+  cursor: pointer;
+}
+.room-hotspot:hover,
+.room-hotspot:focus-visible {
+  border-color: rgba(244, 114, 182, 0.75) !important;
+  background-color: rgba(216, 180, 254, 0.08);
+  box-shadow: 0 0 18px rgba(244, 114, 182, 0.35), inset 0 0 12px rgba(216, 180, 254, 0.16);
+  outline: none;
+}
+.room-hotspot .hotspot-tip {
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.room-hotspot:hover .hotspot-tip,
+.room-hotspot:focus-visible .hotspot-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Studio Lights On/Off Atmosphere Overlay */
+.studio-glow-overlay {
+  opacity: 0;
+  transition: opacity 650ms ease-out;
+  background: radial-gradient(circle at 70% 12%, rgba(244, 114, 182, 0.14), transparent 45%),
+              radial-gradient(circle at 20% 45%, rgba(168, 85, 247, 0.11), transparent 42%),
+              radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.09), transparent 45%);
+}
+body.lights-on .studio-glow-overlay {
+  opacity: 1;
+}
+
+/* Darkness overlay when lights are OFF */
+#studio-darkness-overlay {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 700ms ease-out, visibility 700ms ease-out;
+  /* Noticeably larger flashlight beam (175px desktop radius) with soft feathered edge */
+  background: radial-gradient(
+    circle 175px at var(--spot-x, -9999px) var(--spot-y, -9999px),
+    transparent 0%,
+    transparent 105px,
+    rgba(3, 1, 8, 0.45) 135px,
+    rgba(2, 0, 6, 0.88) 160px,
+    #020006 175px
+  );
+}
+
+@media (max-width: 640px) {
+  #studio-darkness-overlay {
+    background: radial-gradient(
+      circle 145px at var(--spot-x, -9999px) var(--spot-y, -9999px),
+      transparent 0%,
+      transparent 85px,
+      rgba(3, 1, 8, 0.45) 115px,
+      rgba(2, 0, 6, 0.88) 135px,
+      #020006 145px
+    );
+  }
+}
+body.lights-on #studio-darkness-overlay {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Pixel-art sky clouds & stars keyframes */
+@keyframes driftCloudUltraSlow {
+  0% { transform: translateX(-320px); }
+  100% { transform: translateX(calc(100vw + 320px)); }
+}
+@keyframes driftCloudSlow {
+  0% { transform: translateX(-300px); }
+  100% { transform: translateX(calc(100vw + 300px)); }
+}
+@keyframes driftCloudMed {
+  0% { transform: translateX(-270px); }
+  100% { transform: translateX(calc(100vw + 270px)); }
+}
+@keyframes driftCloudFast {
+  0% { transform: translateX(-260px); }
+  100% { transform: translateX(calc(100vw + 260px)); }
+}
+@keyframes twinkleStar {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.22); }
+}
+@keyframes yarnPulse {
+  0%, 100% { filter: drop-shadow(0 0 5px #FF2E93) drop-shadow(0 0 12px rgba(255, 46, 147, 0.45)); }
+  50% { filter: drop-shadow(0 0 8px #FF2E93) drop-shadow(0 0 18px rgba(255, 46, 147, 0.72)); }
+}
+
+.cloud-drift-ultra-slow { animation: driftCloudUltraSlow 310s linear infinite; }
+.cloud-drift-slow { animation: driftCloudSlow 220s linear infinite; }
+.cloud-drift-med { animation: driftCloudMed 155s linear infinite; }
+.cloud-drift-fast { animation: driftCloudFast 110s linear infinite; }
+.star-twinkle { animation: twinkleStar 3.2s ease-in-out infinite; }
+.star-twinkle-slow { animation: twinkleStar 4.8s ease-in-out infinite; }
+.star-twinkle-fast { animation: twinkleStar 2.1s ease-in-out infinite; }
+.yarn-glow { animation: yarnPulse 2.8s ease-in-out infinite; }
+
+/* Custom golden star cursor on desktop fine pointers */
+@media (pointer: fine) {
+  body.star-cursor-active,
+  body.star-cursor-active a,
+  body.star-cursor-active button,
+  body.star-cursor-active [role="button"],
+  body.star-cursor-active [role="switch"] {
+    cursor: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-cursor-el, #star-dust-canvas {
+    display: none !important;
+  }
+  .cloud-drift-ultra-slow, .cloud-drift-slow, .cloud-drift-med, .cloud-drift-fast, .star-twinkle, .yarn-glow {
+    animation: none !important;
+  }
+  body.star-cursor-active,
+  body.star-cursor-active a,
+  body.star-cursor-active button {
+    cursor: auto !important;
+  }
+}
+
+/* Pixel art crisp rendering */
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0B0816; }
+::-webkit-scrollbar-thumb { background: #2E2354; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #D8B4FE; }
