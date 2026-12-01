@@ -8,4 +8,4 @@ export const LOFI_AUDIO_CONFIG = {
   fallbackSrc: '/audio/lo-fi.mp3',
   defaultVolume: 0.70,
   loop: true,
-}
+};

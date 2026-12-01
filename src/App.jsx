@@ -51,7 +51,7 @@ export default function App() {
         <Navbar />
 
         <main id="top" className="flex-1 relative z-10 flex flex-col">
-          <div className="max-w-6xl mx-auto w-full px-gutter-md sm:px-gutter-lg pt-gutter-lg pb-section flex flex-col gap-section flex-1">
+          <div className="max-w-6xl mx-auto w-full pl-9 pr-4 min-[769px]:px-gutter-lg pt-gutter-lg pb-section flex flex-col gap-section flex-1">
             <AtmosphereBanner />
             <HeroSection />
             <AboutSection />

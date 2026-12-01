@@ -1,13 +1,27 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { PROJECTS } from '../../data/siteData';
 import ScrollStack, { ScrollStackItem } from './ScrollStack';
 import ProjectFolderCard from './ProjectFolderCard';
 import CaseStudyModal from '../modal/CaseStudyModal';
 
+const MOBILE_MQ = '(max-width: 768px)';
+
 export default function ProjectsSection() {
   const [activeId, setActiveId] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [mobileActiveIndex, setMobileActiveIndex] = useState(0);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(MOBILE_MQ).matches : false
+  );
   const scrollStackRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(MOBILE_MQ);
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // Sync active folder tab state from ScrollStack scroll progress
   const handleActiveIndexChange = useCallback((newIndex) => {
@@ -18,6 +32,8 @@ export default function ProjectsSection() {
   const handleTabClick = (index) => {
     scrollStackRef.current?.scrollToIndex(index);
   };
+
+  const activeMobileProject = PROJECTS[mobileActiveIndex] || PROJECTS[0];
 
   return (
     <section id="projects" className="relative flex flex-col gap-gutter-lg pt-6 scroll-mt-20">
@@ -37,42 +53,58 @@ export default function ProjectsSection() {
         </span>
       </header>
 
-      {/* ── React Bits ScrollStack Container ── */}
-      <ScrollStack
-        ref={scrollStackRef}
-        className="w-full"
-        variant="stack"
-        itemDistance={620}
-        itemStackDistance={0}
-        stackPosition="70px"
-        itemScale={0.015}
-        baseScale={0.94}
-        dimAmount={0.12}
-        blurAmount={0}
-        tiltAmount={0}
-        rotationAmount={0}
-        holdDistance={380}
-        smoothScroll={false}
-        snap={false}
-        useWindowScroll={true}
-        onActiveIndexChange={handleActiveIndexChange}
-      >
-        {PROJECTS.map((project, index) => (
-          <ScrollStackItem
-            key={project.id}
-            itemClassName="p-0 border-0 bg-transparent"
-          >
-            <ProjectFolderCard
-              project={project}
-              index={index}
-              total={PROJECTS.length}
-              isActive={index === activeIndex}
-              onOpenCaseStudy={setActiveId}
-              onTabClick={handleTabClick}
-            />
-          </ScrollStackItem>
-        ))}
-      </ScrollStack>
+      {/* ── Mobile (<= 768px): Browser-style tabbed single-project view ── */}
+      {isMobile ? (
+        <div className="w-full" data-projects-mobile-tabs="true">
+          <ProjectFolderCard
+            project={activeMobileProject}
+            index={mobileActiveIndex}
+            total={PROJECTS.length}
+            isActive={true}
+            isMobileTabView={true}
+            tabs={PROJECTS}
+            onSelectTab={setMobileActiveIndex}
+            onOpenCaseStudy={setActiveId}
+          />
+        </div>
+      ) : (
+        /* ── Desktop (> 768px): Preserved React Bits ScrollStack ── */
+        <ScrollStack
+          ref={scrollStackRef}
+          className="w-full"
+          variant="stack"
+          itemDistance={620}
+          itemStackDistance={0}
+          stackPosition="70px"
+          itemScale={0.015}
+          baseScale={0.94}
+          dimAmount={0.12}
+          blurAmount={0}
+          tiltAmount={0}
+          rotationAmount={0}
+          holdDistance={380}
+          smoothScroll={false}
+          snap={false}
+          useWindowScroll={true}
+          onActiveIndexChange={handleActiveIndexChange}
+        >
+          {PROJECTS.map((project, index) => (
+            <ScrollStackItem
+              key={project.id}
+              itemClassName="p-0 border-0 bg-transparent"
+            >
+              <ProjectFolderCard
+                project={project}
+                index={index}
+                total={PROJECTS.length}
+                isActive={index === activeIndex}
+                onOpenCaseStudy={setActiveId}
+                onTabClick={handleTabClick}
+              />
+            </ScrollStackItem>
+          ))}
+        </ScrollStack>
+      )}
 
       {/* ── Case Study Modal Overlay ── */}
       {activeId && (

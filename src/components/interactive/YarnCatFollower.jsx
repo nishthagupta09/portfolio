@@ -61,9 +61,18 @@ function getDocTop(el, fallback) {
 }
 
 const MEOW_AUDIO_SRC = '/audio/cat-meow.mp3';
+const MOBILE_BREAKPOINT = 768;
+
+function checkIsMobileViewport() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia
+    ? window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`).matches
+    : window.innerWidth <= MOBILE_BREAKPOINT;
+}
 
 export default function YarnCatFollower() {
   const prefersReduced = useReducedMotion();
+  const [isMobileView, setIsMobileView] = useState(checkIsMobileViewport);
 
   const containerRef = useRef(null);
   const svgRef = useRef(null);
@@ -97,7 +106,7 @@ export default function YarnCatFollower() {
     if (typeof window === 'undefined') return;
     const audio = new Audio(MEOW_AUDIO_SRC);
     audio.preload = 'auto';
-    audio.volume = 0.15; // Comfortable, clearly audible without being startling
+    audio.volume = 0.2; // Comfortable, clearly audible on both mobile and desktop speakers
     meowAudioRef.current = audio;
 
     return () => {
@@ -109,20 +118,29 @@ export default function YarnCatFollower() {
 
   // Trigger delightful petting interaction with supplied meow sound
   const handlePet = useCallback((e) => {
-    e?.stopPropagation();
+    e?.stopPropagation?.();
     const now = Date.now();
     if (now - lastMeowTimeRef.current < 450) return;
     lastMeowTimeRef.current = now;
 
-    if (!isMuted && meowAudioRef.current) {
+    if (!isMuted) {
       try {
-        const audio = meowAudioRef.current;
-        audio.currentTime = 0; // Prevent overlapping audio instances, restart cleanly
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch((err) => {
-            console.warn('Cat meow audio playback failed:', err?.message || err);
-          });
+        let audio = meowAudioRef.current;
+        if (!audio && typeof window !== 'undefined') {
+          audio = new Audio(MEOW_AUDIO_SRC);
+          audio.preload = 'auto';
+          audio.volume = 0.2;
+          meowAudioRef.current = audio;
+        }
+        if (audio) {
+          audio.pause();
+          audio.currentTime = 0; // Prevent overlapping audio instances, restart cleanly
+          const playPromise = audio.play();
+          if (playPromise !== undefined) {
+            playPromise.catch((err) => {
+              console.warn('Cat meow audio playback failed:', err?.message || err);
+            });
+          }
         }
       } catch (err) {
         console.warn('Cat meow error:', err);
@@ -140,6 +158,14 @@ export default function YarnCatFollower() {
       if (eyesClosedRef.current) eyesClosedRef.current.style.display = 'none';
     }, 1400);
   }, [isMuted]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`);
+    const updateView = (e) => setIsMobileView(e.matches);
+    mq.addEventListener('change', updateView);
+    return () => mq.removeEventListener('change', updateView);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -237,15 +263,18 @@ export default function YarnCatFollower() {
         applyLimbTransforms();
 
         if (cat && catRef.current && strandMainRef.current && totalLen > 0) {
+          const mobile = checkIsMobileViewport();
           const scrollY = window.scrollY || window.pageYOffset || 0;
           const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
           const progress = calculateFastProgress(scrollY, maxScroll, window.innerHeight);
-          const minRevealed = Math.min(32, totalLen);
+          const minRevealed = Math.min(mobile ? 20 : 32, totalLen);
           const revealedLen = Math.min(totalLen, Math.max(minRevealed, progress * totalLen));
           const pt = strandMainRef.current.getPointAtLength(revealedLen);
 
-          // Paws aligned directly onto yarn tip at 72x60px scale
-          catRef.current.style.transform = `translate3d(${(pt.x - 34).toFixed(1)}px, ${(pt.y - 53).toFixed(1)}px, 0)`;
+          // Paws aligned directly onto yarn tip (72x60px desktop, 36x30px mobile)
+          const offsetX = mobile ? 17 : 34;
+          const offsetY = mobile ? 26.5 : 53;
+          catRef.current.style.transform = `translate3d(${(pt.x - offsetX).toFixed(1)}px, ${(pt.y - offsetY).toFixed(1)}px, 0)`;
           if (catGraphicRef.current) {
             catGraphicRef.current.style.transform = `scaleX(${state.currentScaleX.toFixed(3)})`;
           }
@@ -298,8 +327,10 @@ export default function YarnCatFollower() {
     function renderCatAtProgress(progress, dt = 0.016) {
       if (!strandMain || !totalLen || !cat) return;
 
-      // Small initial reveal of 32px guarantees the strand is visibly trailing from the banner on load
-      const minRevealed = Math.min(32, totalLen);
+      const mobile = checkIsMobileViewport();
+
+      // Small initial reveal guarantees the strand is visibly trailing from the banner on load
+      const minRevealed = Math.min(mobile ? 20 : 32, totalLen);
       const revealedLen = Math.min(totalLen, Math.max(minRevealed, progress * totalLen));
       const dashOffset = `${totalLen - revealedLen}`;
 
@@ -312,7 +343,12 @@ export default function YarnCatFollower() {
       // Yarn ball sits exactly at revealed tip
       const pt = strandMain.getPointAtLength(revealedLen);
       if (ball) {
-        ball.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+        ball.setAttribute(
+          'transform',
+          mobile
+            ? `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) scale(0.55)`
+            : `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`
+        );
       }
 
       // Calculate tangent vector for cat orientation
@@ -361,8 +397,10 @@ export default function YarnCatFollower() {
 
       applyLimbTransforms();
 
-      // Paws positioned directly onto the rolling yarn ball and path at 72x60px scale
-      cat.style.transform = `translate3d(${(pt.x - 34).toFixed(1)}px, ${(pt.y - 53).toFixed(1)}px, 0)`;
+      // Paws positioned directly onto the rolling yarn ball and path
+      const offsetX = mobile ? 17 : 34;
+      const offsetY = mobile ? 26.5 : 53;
+      cat.style.transform = `translate3d(${(pt.x - offsetX).toFixed(1)}px, ${(pt.y - offsetY).toFixed(1)}px, 0)`;
       if (catGraphicRef.current) {
         catGraphicRef.current.style.transform = `scaleX(${state.currentScaleX.toFixed(3)})`;
       }
@@ -420,6 +458,8 @@ export default function YarnCatFollower() {
       svg.setAttribute('width', `${docW}`);
       svg.setAttribute('height', `${docH}`);
 
+      const mobile = checkIsMobileViewport();
+
       // Query section anchors
       const bannerEl = document.getElementById('atmosphere-banner') || document.querySelector('[aria-label="Studio Atmosphere"]');
       const heroEl = document.getElementById('hero');
@@ -427,7 +467,9 @@ export default function YarnCatFollower() {
       const projEl = document.getElementById('projects');
       const journeyEl = document.getElementById('journey');
       const gardenEl = document.getElementById('garden');
-      const toolboxEl = document.getElementById('toolbox');
+      const toolboxEl = mobile
+        ? (document.getElementById('technologies') || document.getElementById('toolbox'))
+        : document.getElementById('toolbox');
       const contactEl = document.getElementById('contact');
       const footerEl = document.getElementById('footer') || document.querySelector('footer');
 
@@ -450,14 +492,14 @@ export default function YarnCatFollower() {
 
       // Final Resting Point: comfortably ABOVE the footer top border
       // Cat paws sit at yEnd, placing cat body completely above the footer border
-      const yEnd = yFooter - 36;
+      const yEnd = mobile ? yFooter - 20 : yFooter - 36;
       pathYStart = yStart;
       pathYEnd = yEnd;
 
       const midX = docW * 0.5;
       let pts = [];
 
-      // Safe bounds adjusted for 72px cat width
+      // Safe bounds adjusted for cat width
       let minSafeX = 40;
       let maxSafeX = docW - 40;
 
@@ -465,29 +507,43 @@ export default function YarnCatFollower() {
       const yGap2 = (yProj + yJourney) * 0.5;
       const yGap3 = (yGarden + yToolbox) * 0.5;
 
-      if (docW < 640) {
-        // Mobile layout: vertical down left margin, curving diagonally right at bottom
-        minSafeX = 36;
-        maxSafeX = docW - 36;
-        const marginX = Math.max(48, Math.min(68, docW * 0.12));
-        const targetEndX = Math.round(docW * 0.50);
+      // Adjust strand thickness cleanly for mobile vs desktop
+      if (strandShadow) strandShadow.setAttribute('stroke-width', mobile ? '3.2' : '6');
+      if (strandGlow) {
+        strandGlow.setAttribute('stroke-width', mobile ? '4.2' : '7');
+        strandGlow.setAttribute('stroke-opacity', mobile ? '0.24' : '0.32');
+      }
+      strandMain.setAttribute('stroke-width', mobile ? '2.1' : '3.9');
+      if (strandHighlight) {
+        strandHighlight.setAttribute('stroke-width', mobile ? '0.7' : '1.15');
+        strandHighlight.setAttribute('stroke-dasharray', mobile ? '6 3.5' : '9 4.5');
+      }
+
+      if (mobile) {
+        // Mobile layout (<= 768px): compact strand down left 36px gutter, curving cleanly ONLY below ContactSection above Footer
+        minSafeX = 14;
+        maxSafeX = docW - 20;
+        const marginX = 18;
+        const targetEndX = Math.round(docW * 0.46);
+        const curveStartY = Math.min(yEnd - 30, yContact + contactH - 8);
+        const curveMidY = Math.min(yEnd - 12, curveStartY + 18);
 
         pts = [
           { x: marginX, y: yStart },
-          { x: marginX + 8, y: yHero + (yAbout - yHero) * 0.35 },
-          { x: marginX - 3, y: yGap1 },
-          { x: marginX + 9, y: yAbout + (yProj - yAbout) * 0.4 },
-          { x: marginX - 2, y: (yAbout + yProj) * 0.5 },
-          { x: marginX + 8, y: yProj + (yJourney - yProj) * 0.35 },
-          { x: marginX - 3, y: yGap2 },
-          { x: marginX + 7, y: yJourney + (yGarden - yJourney) * 0.4 },
+          { x: marginX + 1.5, y: yHero + (yAbout - yHero) * 0.35 },
+          { x: marginX - 1.5, y: yGap1 },
+          { x: marginX + 1.5, y: yAbout + (yProj - yAbout) * 0.4 },
+          { x: marginX - 1, y: (yAbout + yProj) * 0.5 },
+          { x: marginX + 1.5, y: yProj + (yJourney - yProj) * 0.35 },
+          { x: marginX - 1.5, y: yGap2 },
+          { x: marginX + 1.5, y: yJourney + (yGarden - yJourney) * 0.4 },
           { x: marginX, y: (yJourney + yGarden) * 0.5 },
-          { x: marginX + 8, y: yGarden + (yToolbox - yGarden) * 0.35 },
-          { x: marginX - 2, y: yToolbox + (yContact - yToolbox) * 0.35 },
+          { x: marginX + 1.5, y: yGarden + (yToolbox - yGarden) * 0.35 },
+          { x: marginX - 1, y: yToolbox + (yContact - yToolbox) * 0.35 },
           { x: marginX, y: yContact + 30 },
-          { x: marginX + 24, y: yContact + contactH * 0.60 },
-          { x: marginX + (targetEndX - marginX) * 0.55, y: yContact + contactH * 0.82 },
-          { x: targetEndX - 16, y: yEnd - 8 },
+          { x: marginX, y: curveStartY },
+          { x: marginX + (targetEndX - marginX) * 0.38, y: curveMidY },
+          { x: targetEndX - 14, y: yEnd - 4 },
           { x: targetEndX, y: yEnd },
         ];
       } else {
@@ -755,7 +811,7 @@ export default function YarnCatFollower() {
         </g>
       </svg>
 
-      {/* ── White Cat Character Resized to Exactly 50% (72px x 60px) ── */}
+      {/* ── White Cat Character (72x60px desktop, 36x30px mobile) ── */}
       <div
         ref={catRef}
         id="pixel-cat"
@@ -769,25 +825,32 @@ export default function YarnCatFollower() {
             handlePet(e);
           }
         }}
-        className={`absolute top-0 left-0 pointer-events-auto cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full group transition-transform ${isPetting ? '-translate-y-1' : ''
-          }`}
+        className={`absolute top-0 left-0 pointer-events-auto cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full group transition-transform ${
+          isPetting ? '-translate-y-1' : ''
+        }`}
         style={{
-          width: '72px',
-          height: '60px',
-          transform: 'translate3d(48px, 127px, 0)',
+          width: isMobileView ? '36px' : '72px',
+          height: isMobileView ? '30px' : '60px',
+          transform: isMobileView ? 'translate3d(1px, 127px, 0)' : 'translate3d(48px, 127px, 0)',
           willChange: 'transform',
+          touchAction: 'manipulation',
         }}
       >
         {/* Floating Heart / Sparkle on Petting */}
         {isPetting && (
-          <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1 z-40 animate-bounce">
-            <span className="text-accent-pink text-[13px] font-bold drop-shadow-[0_0_6px_#F472B6]">♥</span>
-            <span className="text-accent-gold text-[11px] font-bold drop-shadow-[0_0_6px_#FDE68A] -mt-1">✨</span>
+          <div
+            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-1 z-40 animate-bounce ${
+              isMobileView ? '-top-9' : '-top-12'
+            }`}
+          >
+            <span className={`text-accent-pink font-bold drop-shadow-[0_0_6px_#F472B6] ${isMobileView ? 'text-[10px]' : 'text-[13px]'}`}>♥</span>
+            <span className={`text-accent-gold font-bold drop-shadow-[0_0_6px_#FDE68A] -mt-1 ${isMobileView ? 'text-[9px]' : 'text-[11px]'}`}>✨</span>
           </div>
         )}
 
         {/* Interactive "Pet me!" Speech Bubble */}
         <div
+          id="pet-me-bubble"
           role="button"
           tabIndex={0}
           aria-label="Pet me bubble"
@@ -798,33 +861,47 @@ export default function YarnCatFollower() {
               handlePet(e);
             }
           }}
-          className={`pointer-events-auto absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#170E32] border border-accent-pink/80 text-accent-pink shadow-[0_2px_12px_rgba(244,114,182,0.4)] flex items-center justify-center gap-1 z-30 cursor-pointer select-none transition-all duration-150 hover:scale-105 active:scale-95 ${isPetting ? 'animate-pulse border-accent-pink bg-[#221045]' : ''
-            }`}
+          style={{ touchAction: 'manipulation' }}
+          className={`pointer-events-auto absolute rounded-full bg-[#170E32] border border-accent-pink/80 text-accent-pink shadow-[0_2px_12px_rgba(244,114,182,0.4)] flex items-center justify-center gap-1 z-30 cursor-pointer select-none transition-all duration-150 hover:scale-105 active:scale-95 ${
+            isMobileView
+              ? '-top-6 left-0 px-1.5 py-[1px]'
+              : '-top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5'
+          } ${isPetting ? 'animate-pulse border-accent-pink bg-[#221045]' : ''}`}
         >
-          <span className="font-label text-[10.5px] font-bold tracking-wider whitespace-nowrap">
+          <span className={`font-label font-bold tracking-wider whitespace-nowrap ${isMobileView ? 'text-[8.5px] leading-tight' : 'text-[10.5px]'}`}>
             {isPetting ? 'meow~ ♥' : 'Pet me!'}
           </span>
           {/* Subtle speech pointer notch pointing to cat */}
-          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#170E32] border-r border-b border-accent-pink/80 rotate-45 pointer-events-none" />
+          <span
+            className={`absolute -bottom-1 w-1.5 h-1.5 bg-[#170E32] border-r border-b border-accent-pink/80 rotate-45 pointer-events-none ${
+              isMobileView ? 'left-3' : 'left-1/2 -translate-x-1/2'
+            }`}
+          />
         </div>
 
-        {/* Audio Toggle Button on Hover */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsMuted((prev) => !prev);
-          }}
-          title={isMuted ? 'Unmute meow sound' : 'Mute meow sound'}
-          className="pointer-events-auto absolute -top-1 -right-1 w-5 h-5 rounded-full bg-surface-container border border-outline flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity z-20 cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[10px] text-on-surface-variant">
-            {isMuted ? 'volume_off' : 'volume_up'}
-          </span>
-        </button>
+        {/* Audio Toggle Button on Hover (desktop) */}
+        {!isMobileView && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsMuted((prev) => !prev);
+            }}
+            title={isMuted ? 'Unmute meow sound' : 'Mute meow sound'}
+            className="pointer-events-auto absolute -top-1 -right-1 w-5 h-5 rounded-full bg-surface-container border border-outline flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity z-20 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[10px] text-on-surface-variant">
+              {isMuted ? 'volume_off' : 'volume_up'}
+            </span>
+          </button>
+        )}
 
         {/* 2.5D Polished Cat Illustration (Scalable viewBox 0 0 64 54) wrapped to isolate scaleX flipping from speech bubble */}
-        <div ref={catGraphicRef} className="w-full h-full" style={{ transformOrigin: '33px 45px' }}>
+        <div
+          ref={catGraphicRef}
+          className="w-full h-full"
+          style={{ transformOrigin: isMobileView ? '16.5px 22.5px' : '33px 45px' }}
+        >
           <svg
             viewBox="0 0 64 54"
             className="w-full h-full overflow-visible"
